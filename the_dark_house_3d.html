@@ -17,20 +17,26 @@ button:focus-visible{outline:2px solid #e0b0b0;outline-offset:3px}
 #bat{width:110px;height:8px;border:1px solid var(--line);margin-top:6px}
 #bat i{display:block;height:100%;width:100%;background:#d9b45a}
 #msg{position:fixed;left:0;right:0;top:22%;text-align:center;z-index:3;font-size:19px;font-style:italic;text-shadow:0 0 8px #000;pointer-events:none;opacity:0;transition:opacity .4s;padding:0 20px}
-#fl{position:fixed;right:calc(env(safe-area-inset-right,0px) + 18px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:3;width:64px;height:64px;border-radius:50%;padding:0;margin:0;font-size:28px}
 #ring{position:fixed;width:90px;height:90px;margin:-45px 0 0 -45px;border:1px solid #ffffff33;border-radius:50%;z-index:3;pointer-events:none;display:none}
 #red{position:fixed;inset:0;background:#7a0000;opacity:0;pointer-events:none;z-index:4;transition:opacity .25s}
+#ctl{position:fixed;right:calc(env(safe-area-inset-right,0px) + 14px);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:3;display:flex;flex-direction:column;gap:10px}
+#ctl[hidden],#exg[hidden]{display:none}
+#ctl button{width:58px;height:58px;border-radius:50%;padding:0;margin:0;font-size:24px}
+#exg{position:fixed;right:calc(env(safe-area-inset-right,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:3;margin:0;padding:6px 12px;font-size:14px}
+#hp2{margin-top:6px;font-size:16px}.m{margin-top:10px;min-width:190px}
+#wh{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:4;transition:opacity .25s}
+#cx{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff8;z-index:3;pointer-events:none}
 </style></head><body>
-<div id="hud" hidden><div id="k">🗝️ 0/3</div><div id="bat"><i></i></div></div>
+<div id="hud" hidden><div id="k">🗝️ 0/3</div><div id="bat"><i></i></div><div id="hp2"></div></div><div id="cx"></div><div id="wh"></div><button class="ex" id="exg" type="button" hidden>✕ Thoát</button>
 <div id="msg"></div><div id="ring"></div><div id="red"></div>
-<button id="fl" type="button" aria-label="Bật tắt đèn pin" hidden>🔦</button>
+<div id="ctl" hidden><button id="sk" type="button" aria-label="Kỹ năng">⚡</button><button id="wsw" type="button" aria-label="Đổi vũ khí">🔪</button><button id="atk" type="button" aria-label="Tấn công">💥</button><button id="fl" type="button" aria-label="Đèn pin">🔦</button></div>
 <div class="ov" id="start">
 <h1>THE DARK HOUSE 3D</h1>
 <p>Căn nhà bị khóa từ bên trong. Tìm 3 chìa khóa vàng, rồi chạy tới cánh cửa ở góc xa nhất. Thứ sống trong nhà đã nghe thấy bạn bước vào.</p>
-<p>Điện thoại: kéo bên trái để đi, kéo bên phải để nhìn quanh, nút 🔦 để bật tắt đèn.<br>Máy tính: WASD để đi, chuột để nhìn, phím F để bật tắt đèn.</p>
-<button id="go" type="button">Vào nhà</button>
+<p>Có 3 mạng, nhặt bình ❤ để hồi. Dao 🔪 đánh gần, súng 🔫 bắn xa (nhặt đạn xanh), kỹ năng ⚡ làm quái choáng. Chế độ càng khó quái càng trâu.</p><p>Điện thoại: kéo trái để đi, kéo phải để nhìn, các nút bên phải để đánh, đổi vũ khí, kỹ năng, đèn.<br>Máy tính: WASD, chuột, click hoặc Space đánh, 1/2 đổi vũ khí, Q kỹ năng, F đèn.</p>
+<button class="m" data-m="easy" type="button">Dễ</button><button class="m" data-m="normal" type="button">Thường</button><button class="m" data-m="hard" type="button">Khó</button><button class="ex" type="button">Thoát về Shadow Tap</button>
 </div>
-<div class="ov" id="end" hidden><h1 id="et"></h1><p id="ep"></p><button id="again" type="button">Chơi lại</button></div>
+<div class="ov" id="end" hidden><h1 id="et"></h1><p id="ep"></p><button id="again" type="button">Chơi lại</button><button class="ex" type="button">Thoát về Shadow Tap</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const M=["###############","#S..#.....#...#","#.........#...#","#...#.........#","##.####.####.##","#.............#","##.####.####.##","#...#.....#...#","#.........#...#","#...#.........#","##.####.####.##","#...#.....#...#","#.........#...#","#...#........E#","###############"];
@@ -66,11 +72,13 @@ door.position.set(14*S-0.15,1.3,ctr(13));sc.add(door);
 
 const items=[];
 function addItem(type,c,r){
- const mat=new THREE.MeshBasicMaterial({color:type==='key'?0xffc933:0x44ff88,fog:false});
+ const mat=new THREE.MeshBasicMaterial({color:{key:0xffc933,bat:0x44ff88,med:0xff3355,ammo:0x55aaff}[type],fog:false});
  const geo=type==='key'?new THREE.TorusGeometry(0.2,0.06,8,16):new THREE.BoxGeometry(0.22,0.38,0.22);
  const m=new THREE.Mesh(geo,mat);m.position.set(ctr(c),1.0,ctr(r));sc.add(m);items.push({type,m,got:false})}
 [[9,1],[13,9],[1,13]].forEach(p=>addItem('key',...p));
 [[3,3],[7,5],[9,11]].forEach(p=>addItem('bat',...p));
+[[12,2],[5,12],[7,9]].forEach(p=>addItem('med',...p));
+[[11,5],[3,9],[11,13]].forEach(p=>addItem('ammo',...p));
 
 const mon=new THREE.Group();
 const dk=new THREE.MeshStandardMaterial({color:0x080606,roughness:1});
@@ -114,7 +122,7 @@ function tone(f1,f2,d,v,type){if(!AC)return;const o=AC.createOscillator(),g=AC.c
  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}
 function say(t,ms){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(say.h);say.h=setTimeout(()=>m.style.opacity=0,ms||2600)}
 
-let playing=false,yaw=0,pitch=0,keys=0,bat=100,fon=true,beat=0,doorMsg=0;
+let playing=false,yaw=0,pitch=0,keys=0,bat=100,fon=true,beat=0,doorMsg=0,lives=3,wep=0,ammo=8,mhp=6,mmax=6,atk=0,skillCd=0,stun=0,inv=0,medMsg=0,mdead=0,mode='normal';
 const P={x:ctr(1),z:ctr(1)};
 const mo={x:ctr(7),z:ctr(8),t:0,goal:null,wait:8};
 const K={},T={},joy={x:0,y:0};
@@ -126,6 +134,28 @@ function nextCell(a,b){
   for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){const nc=c+d[0],nr=r+d[1];if(wall(nc,nr)||prev.has(k(nc,nr)))continue;prev.set(k(nc,nr),[c,r]);q.push([nc,nr])}}
  let cur=b;if(!prev.has(k(b[0],b[1])))return a;
  for(;;){const p=prev.get(k(cur[0],cur[1]));if(!p||(p[0]===a[0]&&p[1]===a[1]))return cur;cur=p}}
+
+const MODES={easy:{hp:3,sp:0.8,n:'Dễ',r:'Mảnh Chìa Gỉ'},normal:{hp:6,sp:1,n:'Thường',r:'Mắt Quỷ Đỏ'},hard:{hp:10,sp:1.3,n:'Khó',r:'Vương Miện Bóng Tối'}};
+const RC=[[10,10],[30,10],[50,10],[10,34],[30,34],[50,34],[10,50],[30,50]],HOME='https://thebb00termux.github.io/Shadow-click/index.html';
+function hudUpdate(){const near=mdead<=0&&Math.hypot(mo.x-P.x,mo.z-P.z)<14;
+ $('k').textContent='❤'.repeat(lives)+'🖤'.repeat(3-lives)+'  🗝️ '+keys+'/3';
+ $('hp2').textContent=(wep?'🔫 '+ammo:'🔪')+'  ⚡'+(skillCd>0?Math.ceil(skillCd)+'s':'sẵn sàng')+(near?'  👹 '+mhp+'/'+mmax:'');
+ $('wsw').textContent=wep?'🔫':'🔪'}
+function spawnMon(keep){let b=RC[0],bd=-1;RC.forEach(c=>{const d=Math.hypot(c[0]-P.x,c[1]-P.z);if(d>bd){bd=d;b=c}});
+ mo.x=b[0];mo.z=b[1];mo.wait=2.5;mo.goal=null;if(!keep)mhp=mmax;mon.visible=true}
+function hit(n){mhp-=n;stun=0.6;tone(180,60,.2,.5,'square');$('cx').style.background='#f33';setTimeout(()=>$('cx').style.background='',150);
+ if(mhp<=0){mdead=25;mon.visible=false;say('Quái vật gục xuống... nó sẽ quay lại.',3200)}}
+function attack(){if(!playing||atk>0)return;
+ const dx=mo.x-P.x,dz=mo.z-P.z,d=Math.hypot(dx,dz)||1,fx=-Math.sin(yaw),fz=-Math.cos(yaw),dot=(dx*fx+dz*fz)/d,alive=mdead<=0;
+ if(wep===0){atk=.5;tone(320,110,.15,.3,'sawtooth');if(alive&&d<2.4&&dot>0.4)hit(1)}
+ else{if(ammo<=0){say('Hết đạn!',1200);atk=.4;return}
+  ammo--;atk=.45;tone(220,40,.25,.7,'square');
+  if(alive&&dot>0&&d<28&&Math.abs(dx*fz-dz*fx)<0.7){let ok=true;for(let q=0.5;q<d;q+=0.5)if(wall(Math.floor((P.x+fx*q)/S),Math.floor((P.z+fz*q)/S))){ok=false;break}if(ok)hit(2)}}}
+function skill(){if(!playing||skillCd>0)return;skillCd=20;tone(1400,300,.5,.4,'triangle');$('wh').style.opacity=.85;setTimeout(()=>$('wh').style.opacity=0,350);
+ if(mdead<=0&&Math.hypot(mo.x-P.x,mo.z-P.z)<12){stun=3;say('Chớp sáng! Quái vật choáng 3 giây.',2200)}else say('Chớp sáng!',1200)}
+function caught(){lives--;tone(900,120,.8,.5,'sawtooth');$('red').style.opacity=.8;setTimeout(()=>$('red').style.opacity=0,350);
+ if(lives<=0){finish(false);return}
+ inv=3;spawnMon(true);say('Bạn mất 1 mạng! Còn '+lives+'/3',2600)}
 
 function update(dt,t){
  let f=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-joy.y, s=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+joy.x;
@@ -149,36 +179,44 @@ function update(dt,t){
  pool.forEach((l,i)=>{const L=near[i];l.position.set(L.x,WH-0.6,L.z);l.intensity=1.6*L.lv});
  $('bat').firstElementChild.style.width=bat+'%';
 
+ atk-=dt;skillCd-=dt;inv-=dt;stun-=dt;
  items.forEach(it=>{if(it.got)return;it.m.rotation.y+=dt*2;it.m.position.y=1.0+Math.sin(t*2+it.m.position.x)*0.08;
-  if(Math.hypot(it.m.position.x-P.x,it.m.position.z-P.z)<1.1){it.got=true;sc.remove(it.m);tone(660,990,.3,.2,'triangle');
-   if(it.type==='key'){keys++;$('k').textContent='🗝️ '+keys+'/3';
-    if(keys===3){door.material.color.set(0x22ff66);say('Đủ 3 chìa. Chạy tới cánh cửa xanh ở góc xa nhất!',4000)}else say('Có tiếng gì đó đang chuyển động. Nó nhanh hơn rồi.',3200)}
+  if(Math.hypot(it.m.position.x-P.x,it.m.position.z-P.z)<1.1){
+   if(it.type==='med'&&lives>=3){if(t>medMsg){medMsg=t+2.5;say('Bạn đã đầy máu',2000)}return}
+   it.got=true;sc.remove(it.m);tone(660,990,.3,.2,'triangle');
+   if(it.type==='key'){keys++;if(keys===3){door.material.color.set(0x22ff66);say('Đủ 3 chìa. Chạy tới cánh cửa xanh ở góc xa nhất!',4000)}else say('Có tiếng gì đó đang chuyển động. Nó nhanh hơn rồi.',3200)}
+   else if(it.type==='med'){lives++;say('Bình cứu thương: +1 mạng ('+lives+'/3)',2200)}
+   else if(it.type==='ammo'){ammo+=6;say('+6 đạn',1800)}
    else{bat=Math.min(100,bat+45);say('Pin mới. Đèn sáng lại.',2000)}}});
 
- if(mo.wait>0){mo.wait-=dt}else{
+ if(mdead>0){mdead-=dt;if(mdead<=0)spawnMon()}else if(mo.wait>0||stun>0){mo.wait-=dt}else{
   mo.t-=dt;if(mo.t<=0){mo.t=.3;const mc=cellOf(mo.x,mo.z),pc=cellOf(P.x,P.z);
    if(mc[0]===pc[0]&&mc[1]===pc[1])mo.goal={x:P.x,z:P.z};else{const n=nextCell(mc,pc);mo.goal={x:ctr(n[0]),z:ctr(n[1])}}}
-  if(mo.goal){const gx=mo.goal.x-mo.x,gz=mo.goal.z-mo.z,gl=Math.hypot(gx,gz)||1,v=Math.min(gl,(1.7+0.55*keys)*dt);
+  if(mo.goal){const gx=mo.goal.x-mo.x,gz=mo.goal.z-mo.z,gl=Math.hypot(gx,gz)||1,v=Math.min(gl,(1.7+0.55*keys)*MODES[mode].sp*dt);
    mo.x+=gx/gl*v;mo.z+=gz/gl*v;mon.rotation.y=Math.atan2(gx,gz)}}
  mon.position.set(mo.x,0,mo.z);
 
- if(dist<14){beat-=dt;if(beat<=0){beat=0.35+dist*0.06;tone(70,35,.18,.6);setTimeout(()=>tone(60,30,.18,.4),160)}}
- if(dist<1.0)finish(false);
+ if(dist<14&&mdead<=0){beat-=dt;if(beat<=0){beat=0.35+dist*0.06;tone(70,35,.18,.6);setTimeout(()=>tone(60,30,.18,.4),160)}}
+ if(mdead<=0&&dist<1.0&&inv<=0)caught();
+ hudUpdate();
  if(Math.hypot(ctr(13)-P.x,ctr(13)-P.z)<2.3){
   if(keys>=3)finish(true);else if(t>doorMsg){doorMsg=t+3;say('Cửa bị khóa. Cần đủ 3 chìa khóa.',2200)}}
 }
 
 function finish(win){
- if(!playing)return;playing=false;if(document.exitPointerLock)document.exitPointerLock();
- $('hud').hidden=$('fl').hidden=true;
+ if(!playing)return;playing=false;
+ if(win)try{const r=JSON.parse(localStorage.getItem('darkhouse_rewards_v1')||'{}');r[mode]=true;localStorage.setItem('darkhouse_rewards_v1',JSON.stringify(r))}catch(e){}if(document.exitPointerLock)document.exitPointerLock();
+ $('hud').hidden=$('ctl').hidden=$('exg').hidden=true;
  if(!win){$('red').style.opacity=.9;tone(900,120,.8,.5,'sawtooth');tone(1300,200,.8,.3,'square')}
  setTimeout(()=>{$('red').style.opacity=0;$('et').textContent=win?'BẠN ĐÃ THOÁT':'BẠN ĐÃ BỊ BẮT';
-  $('ep').textContent=win?'Cánh cửa đóng sập lại sau lưng bạn. Trong nhà vẫn còn tiếng bước chân.':'Căn nhà lại im lặng, chờ người tiếp theo.';$('end').hidden=false},win?200:900)}
+  $('ep').textContent=win?'Bạn thoát được ở chế độ '+MODES[mode].n+'. Phần thưởng: '+MODES[mode].r+'.':'Căn nhà lại im lặng, chờ người tiếp theo.';$('end').hidden=false},win?200:900)}
 
-addEventListener('keydown',e=>{K[e.code]=true;if(e.code==='KeyF')fon=!fon});
+addEventListener('keydown',e=>{K[e.code]=true;if(e.code==='KeyF')fon=!fon;if(e.code==='Digit1')wep=0;if(e.code==='Digit2')wep=1;if(e.code==='KeyQ')skill();if(e.code==='Space')attack()});
 addEventListener('keyup',e=>K[e.code]=false);
 addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw-=e.movementX*0.0025;pitch=clamp(pitch-e.movementY*0.0025,-1.2,1.2)}});
-R.domElement.addEventListener('click',()=>{if(playing&&!('ontouchstart' in window))R.domElement.requestPointerLock()});
+R.domElement.addEventListener('click',()=>{if(playing&&!('ontouchstart' in window)){if(document.pointerLockElement)attack();else R.domElement.requestPointerLock()}});
+$('atk').onclick=attack;$('sk').onclick=skill;$('wsw').onclick=()=>wep=1-wep;
+document.querySelectorAll('.ex').forEach(b=>b.onclick=()=>location.href=HOME);
 $('fl').onclick=()=>fon=!fon;
 const ring=$('ring');
 addEventListener('touchstart',e=>{if(!playing)return;for(const t of e.changedTouches){if(t.target.closest('button'))continue;
@@ -191,8 +229,8 @@ const tend=e=>{for(const t of e.changedTouches){const s=T[t.identifier];if(s&&s.
 addEventListener('touchend',tend);addEventListener('touchcancel',tend);
 addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
 
-$('go').onclick=()=>{audio();$('start').hidden=true;$('hud').hidden=$('fl').hidden=false;playing=true;
- if(!('ontouchstart' in window))R.domElement.requestPointerLock();say('Tìm 3 chìa khóa vàng.',3500)};
+document.querySelectorAll('.m').forEach(b=>b.onclick=()=>{mode=b.dataset.m;mmax=mhp=MODES[mode].hp;audio();$('start').hidden=true;$('hud').hidden=$('ctl').hidden=$('exg').hidden=false;playing=true;
+ if(!('ontouchstart' in window))R.domElement.requestPointerLock();say('Tìm 3 chìa khóa vàng.',3500)});
 $('again').onclick=()=>location.reload();
 
 let last=performance.now();
