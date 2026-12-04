@@ -254,17 +254,17 @@ document.querySelectorAll('.m').forEach(b=>b.onclick=()=>{mode=b.dataset.m;mmax=
 const NAME='shadow-tap-abyss-clicker-default-rtdb';
 const URLS=['https://'+NAME+'.firebaseio.com','https://'+NAME+'.asia-southeast1.firebasedatabase.app','https://'+NAME+'.europe-west1.firebasedatabase.app'];
 const FB={apiKey:'AIzaSyBCsXWTTDlEPdvLZAme9l6hvEWkin_Vt-w',authDomain:'shadow-tap-abyss-clicker.firebaseapp.com',projectId:'shadow-tap-abyss-clicker',appId:'1:1012157878985:web:8b276ba670ce6d3704f318'};
-const others={},mt={x:0,z:0};
+const others={},mt={x:0,z:0};let dbLog=[];
 function evSend(e){DB.ref(RP+'/ev').push(e)}
 function sendState(){DB.ref(RP+'/players/'+uid).set({x:P.x,z:P.z,y:yaw,n:myName});if(isHost)DB.ref(RP+'/mon').set({x:mo.x,z:mo.z,d:mdead>0?1:0,h:mhp})}
 async function connect(){
- if(DB)return true;if(typeof firebase==='undefined')return false;
+ if(DB)return true;dbLog=[];if(typeof firebase==='undefined'){dbLog.push('thư viện Firebase không tải được');return false}
  for(let i=0;i<URLS.length;i++){
   const nm='dh'+i;let app;try{app=firebase.app(nm)}catch(e){app=firebase.initializeApp({...FB,databaseURL:URLS[i]},nm)}
   const db=app.database();
-  const ok=await new Promise(res=>{const r=db.ref('.info/connected');const h=r.on('value',x=>{if(x.val()){r.off('value',h);res(true)}});setTimeout(()=>{r.off('value',h);res(false)},4500)});
+  const ok=await new Promise(res=>{const r=db.ref('.info/connected');const h=r.on('value',x=>{if(x.val()){r.off('value',h);res(true)}});setTimeout(()=>{r.off('value',h);res(false)},7000)});
   if(ok){const c=await app.auth().signInAnonymously();uid=c.user.uid;DB=db;return true}
-  app.delete().catch(()=>{})}
+  dbLog.push(['Mỹ','Singapore','Châu Âu'][i]+' ✗');app.delete().catch(()=>{})}
  return false}
 function ghost(){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0x3399dd,fog:false});
  const b=new THREE.Mesh(new THREE.BoxGeometry(0.6,1.4,0.35),m);b.position.y=0.9;g.add(b);
@@ -286,7 +286,7 @@ async function coopStart(m){
  const st=$('cst');let rc=$('code').value.trim().toUpperCase();
  if(!m&&rc.length<4){st.textContent='Nhập mã phòng.';return}
  st.textContent='Đang kết nối...';
- try{if(!await connect()){st.textContent='Không kết nối được. Kiểm tra Realtime Database đã tạo và luật đã Publish.';return}}catch(e){st.textContent='Lỗi đăng nhập: '+e.message;return}
+ try{if(!await connect()){st.textContent='Không kết nối được ('+dbLog.join(', ')+'). Gửi mình địa chỉ database ở tab Data của Firebase.';return}}catch(e){st.textContent='Lỗi đăng nhập: '+e.message;return}
  try{
   if(m){rc=Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*31)]).join('');RP='dh_rooms/'+rc;
    await DB.ref(RP).set({meta:{mode:m},lives:3})}
