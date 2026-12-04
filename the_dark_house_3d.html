@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Dark House 3D</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏚️</text></svg>">
+<style>
+:root{color-scheme:dark;--ink:#d8cdbf;--blood:#9b1c1c;--line:#4a2222}
+html,body{height:100%;margin:0;background:#000;overflow:hidden;color:var(--ink);font-family:Georgia,"Times New Roman",serif;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(5,3,3,.93);z-index:5;box-sizing:border-box}
+.ov[hidden]{display:none}
+h1{font-size:clamp(34px,9vw,64px);letter-spacing:.04em;margin:0 0 10px;color:var(--blood);text-shadow:0 0 18px #5a0b0b}
+p{max-width:420px;line-height:1.55;margin:6px 0}
+button{font:inherit;color:var(--ink);background:#1a0c0c;border:1px solid var(--line);padding:14px 28px;border-radius:4px;font-size:18px;margin-top:18px;cursor:pointer}
+button:focus-visible{outline:2px solid #e0b0b0;outline-offset:3px}
+#hud{position:fixed;left:calc(env(safe-area-inset-left,0px) + 14px);top:calc(env(safe-area-inset-top,0px) + 12px);z-index:3;font-size:18px;text-shadow:0 0 6px #000;pointer-events:none}
+#bat{width:110px;height:8px;border:1px solid var(--line);margin-top:6px}
+#bat i{display:block;height:100%;width:100%;background:#d9b45a}
+#msg{position:fixed;left:0;right:0;top:22%;text-align:center;z-index:3;font-size:19px;font-style:italic;text-shadow:0 0 8px #000;pointer-events:none;opacity:0;transition:opacity .4s;padding:0 20px}
+#fl{position:fixed;right:calc(env(safe-area-inset-right,0px) + 18px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:3;width:64px;height:64px;border-radius:50%;padding:0;margin:0;font-size:28px}
+#ring{position:fixed;width:90px;height:90px;margin:-45px 0 0 -45px;border:1px solid #ffffff33;border-radius:50%;z-index:3;pointer-events:none;display:none}
+#red{position:fixed;inset:0;background:#7a0000;opacity:0;pointer-events:none;z-index:4;transition:opacity .25s}
+</style></head><body>
+<div id="hud" hidden><div id="k">🗝️ 0/3</div><div id="bat"><i></i></div></div>
+<div id="msg"></div><div id="ring"></div><div id="red"></div>
+<button id="fl" type="button" aria-label="Bật tắt đèn pin" hidden>🔦</button>
+<div class="ov" id="start">
+<h1>THE DARK HOUSE 3D</h1>
+<p>Căn nhà bị khóa từ bên trong. Tìm 3 chìa khóa vàng, rồi chạy tới cánh cửa ở góc xa nhất. Thứ sống trong nhà đã nghe thấy bạn bước vào.</p>
+<p>Điện thoại: kéo bên trái để đi, kéo bên phải để nhìn quanh, nút 🔦 để bật tắt đèn.<br>Máy tính: WASD để đi, chuột để nhìn, phím F để bật tắt đèn.</p>
+<button id="go" type="button">Vào nhà</button>
+</div>
+<div class="ov" id="end" hidden><h1 id="et"></h1><p id="ep"></p><button id="again" type="button">Chơi lại</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const M=["###############","#S..#.....#...#","#.........#...#","#...#.........#","##.####.####.##","#.............#","##.####.####.##","#...#.....#...#","#.........#...#","#...#.........#","##.####.####.##","#...#.....#...#","#.........#...#","#...#........E#","###############"];
+const S=4,WH=3.2,$=id=>document.getElementById(id);
+const wall=(c,r)=>{const w=M[r];return !w||!'.SE'.includes(w[c]||'#')};
+const ctr=c=>c*S+S/2, cellOf=(x,z)=>[Math.floor(x/S),Math.floor(z/S)];
+const clamp=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
+
+const R=new THREE.WebGLRenderer({antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.setSize(innerWidth,innerHeight);
+document.body.prepend(R.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0);sc.fog=new THREE.FogExp2(0,0.13);
+const cam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.1,60);cam.rotation.order='YXZ';sc.add(cam);
+sc.add(new THREE.AmbientLight(0x20202e,0.45));
+const fl=new THREE.SpotLight(0xffe9c0,3,30,Math.PI/5,0.55,1.3);sc.add(fl);sc.add(fl.target);
+const fd=new THREE.Vector3(0,0,-1),fv=new THREE.Vector3();
+const glow=new THREE.PointLight(0xffe9c0,0,6,2);sc.add(glow);
+
+function tex(base,n,rx,ry){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,128,128);
+ for(let i=0;i<n;i++){g.fillStyle='rgba(0,0,0,'+Math.random()*.28+')';g.fillRect(Math.random()*128,Math.random()*128,Math.random()*18+2,Math.random()*34+2)}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return t}
+const wm=new THREE.MeshStandardMaterial({map:tex('#5b4a3c',90,2,1),roughness:1});
+const fm=new THREE.MeshStandardMaterial({map:tex('#3a2c22',120,15,15),roughness:1});
+const cm=new THREE.MeshStandardMaterial({map:tex('#2b2622',60,15,15),roughness:1});
+const bg=new THREE.BoxGeometry(S,WH,S);
+M.forEach((row,r)=>[...row].forEach((ch,c)=>{if(ch==='#'){const m=new THREE.Mesh(bg,wm);m.position.set(ctr(c),WH/2,ctr(r));sc.add(m)}}));
+const pg=new THREE.PlaneGeometry(15*S,15*S);
+const fo=new THREE.Mesh(pg,fm);fo.rotation.x=-Math.PI/2;fo.position.set(7.5*S,0,7.5*S);sc.add(fo);
+const ce=new THREE.Mesh(pg,cm);ce.rotation.x=Math.PI/2;ce.position.set(7.5*S,WH,7.5*S);sc.add(ce);
+
+const door=new THREE.Mesh(new THREE.BoxGeometry(0.2,2.6,2.4),new THREE.MeshBasicMaterial({color:0x661111,fog:false}));
+door.position.set(14*S-0.15,1.3,ctr(13));sc.add(door);
+
+const items=[];
+function addItem(type,c,r){
+ const mat=new THREE.MeshBasicMaterial({color:type==='key'?0xffc933:0x44ff88,fog:false});
+ const geo=type==='key'?new THREE.TorusGeometry(0.2,0.06,8,16):new THREE.BoxGeometry(0.22,0.38,0.22);
+ const m=new THREE.Mesh(geo,mat);m.position.set(ctr(c),1.0,ctr(r));sc.add(m);items.push({type,m,got:false})}
+[[9,1],[13,9],[1,13]].forEach(p=>addItem('key',...p));
+[[3,3],[7,5],[9,11]].forEach(p=>addItem('bat',...p));
+
+const mon=new THREE.Group();
+const dk=new THREE.MeshStandardMaterial({color:0x080606,roughness:1});
+const eyeM=new THREE.MeshBasicMaterial({color:0xff1111,fog:false});
+const body=new THREE.Mesh(new THREE.BoxGeometry(0.7,1.6,0.4),dk);body.position.y=1.0;mon.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(0.3,12,12),dk);head.position.y=2.1;mon.add(head);
+[-0.7,0.7].forEach(x=>{const a=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.5,0.12),dk);a.position.set(x*0.55,1.0,0.1);mon.add(a)});
+[-0.11,0.11].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(0.045,8,8),eyeM);e.position.set(x,2.14,0.26);mon.add(e)});
+sc.add(mon);
+
+const FUR=[],wood=new THREE.MeshStandardMaterial({color:0x4a3322,roughness:1}),dwood=new THREE.MeshStandardMaterial({color:0x2e2018,roughness:1});
+function bx(g,m,w,h,d,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o)}
+const legs=[[-1,-1],[1,-1],[-1,1],[1,1]];
+function table(x,z,w,d){const g=new THREE.Group();bx(g,wood,w,0.1,d,0,0.8,0);legs.forEach(p=>bx(g,dwood,0.12,0.8,0.12,p[0]*(w/2-0.1),0.4,p[1]*(d/2-0.1)));g.position.set(x,0,z);sc.add(g);FUR.push({x,z,w,d})}
+function chair(x,z,ry,fall){const g=new THREE.Group();bx(g,dwood,0.5,0.07,0.5,0,0.45,0);bx(g,dwood,0.5,0.55,0.06,0,0.75,-0.22);legs.forEach(p=>bx(g,dwood,0.06,0.45,0.06,p[0]*0.22,0.22,p[1]*0.22));
+ g.rotation.y=ry;if(fall){g.rotation.z=1.5;g.position.y=0.28}g.position.x=x;g.position.z=z;sc.add(g);FUR.push({x,z,w:fall?0.9:0.55,d:fall?0.9:0.55})}
+function cabinet(x,z,w,d){const g=new THREE.Group();bx(g,wood,w,2,d,0,1,0);g.position.set(x,0,z);sc.add(g);FUR.push({x,z,w,d})}
+table(10,9,2.4,1.2);chair(10,7.6,0);chair(10,10.4,Math.PI);cabinet(4.7,6,1,2.2);
+table(30,10,3.2,1.2);chair(28.8,8.6,0);chair(31.2,8.6,0);chair(28.8,11.4,Math.PI);chair(31.8,12.5,1,true);cabinet(21,14.5,1,2.2);
+table(50,8,2.4,1.2);chair(48.5,10.5,2);chair(52,6,4.2);
+table(10,34,2.4,1.2);chair(10,32.6,0);chair(11.8,36,1.5,true);cabinet(15,30,1,2.2);
+table(30,34,3.2,1.2);chair(28.6,32.6,0);chair(31.4,35.4,Math.PI);cabinet(22,38.5,1,2.2);
+table(50,32,2.4,1.2);chair(50,33.4,Math.PI);cabinet(54.8,36,1,2.2);
+table(10,50,2.4,1.2);chair(10,48.6,0);chair(7,52,2.4);
+table(30,50,3.2,1.2);chair(28.6,48.6,0);chair(31.4,51.4,Math.PI);chair(35,46,0.6,true);
+table(48,48,2.4,1.2);chair(48,49.4,Math.PI);
+const lamps=[],pool=[0,1,2,3].map(()=>{const l=new THREE.PointLight(0xffcf90,0,13,2);sc.add(l);return l});
+[[10,10],[30,10],[50,10],[10,34],[30,34],[50,34],[10,50],[30,50],[50,50],[10,22],[30,22],[50,22]].forEach((p,i)=>{
+ const b=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,10),new THREE.MeshBasicMaterial({color:0xffd9a0,fog:false}));
+ b.position.set(p[0],WH-0.3,p[1]);sc.add(b);lamps.push({x:p[0],z:p[1],b,ph:i*1.7,mode:i%4===3?2:i%2,lv:1,d:0})});
+function lampLevel(L,t,dm){
+ if(L.mode===2)return Math.sin(t*5+L.ph)*Math.sin(t*2.3+L.ph)>0.8?0.7:0;
+ if(L.mode===1||dm<7)return Math.sin(t*9+L.ph)*Math.sin(t*3.7+L.ph*2)>0.1?1:0.1;
+ return 1}
+
+let AC;
+function audio(){try{AC=new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();
+ o.type='sawtooth';o.frequency.value=41;f.type='lowpass';f.frequency.value=140;g.gain.value=.05;o.connect(f);f.connect(g);g.connect(AC.destination);o.start()}catch(e){}}
+function tone(f1,f2,d,v,type){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type||'sine';
+ o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+ o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}
+function say(t,ms){const m=$('msg');m.textContent=t;m.style.opacity=1;clearTimeout(say.h);say.h=setTimeout(()=>m.style.opacity=0,ms||2600)}
+
+let playing=false,yaw=0,pitch=0,keys=0,bat=100,fon=true,beat=0,doorMsg=0;
+const P={x:ctr(1),z:ctr(1)};
+const mo={x:ctr(7),z:ctr(8),t:0,goal:null,wait:8};
+const K={},T={},joy={x:0,y:0};
+const blocked=(x,z)=>{const r=0.42;return [[-r,-r],[r,-r],[-r,r],[r,r]].some(d=>wall(Math.floor((x+d[0])/S),Math.floor((z+d[1])/S)))||FUR.some(f=>Math.abs(x-f.x)<f.w/2+r&&Math.abs(z-f.z)<f.d/2+r)};
+
+function nextCell(a,b){
+ const k=(c,r)=>r*15+c,prev=new Map([[k(a[0],a[1]),null]]),q=[a];
+ while(q.length){const [c,r]=q.shift();if(c===b[0]&&r===b[1])break;
+  for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){const nc=c+d[0],nr=r+d[1];if(wall(nc,nr)||prev.has(k(nc,nr)))continue;prev.set(k(nc,nr),[c,r]);q.push([nc,nr])}}
+ let cur=b;if(!prev.has(k(b[0],b[1])))return a;
+ for(;;){const p=prev.get(k(cur[0],cur[1]));if(!p||(p[0]===a[0]&&p[1]===a[1]))return cur;cur=p}}
+
+function update(dt,t){
+ let f=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0)-joy.y, s=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+joy.x;
+ const l=Math.hypot(f,s);if(l>1){f/=l;s/=l}
+ const sp=3.4*dt,dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*sp,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*sp;
+ if(!blocked(P.x+dx,P.z))P.x+=dx;if(!blocked(P.x,P.z+dz))P.z+=dz;
+ cam.position.set(P.x,1.6+Math.sin(t*9)*0.04*Math.min(1,l),P.z);cam.rotation.set(pitch,yaw,0);
+
+ const dist=Math.hypot(mo.x-P.x,mo.z-P.z);
+ if(fon&&bat>0)bat=Math.max(0,bat-dt*0.7);
+ let li=fon&&bat>0?3:0;
+ if(li&&(bat<15||dist<6)&&Math.random()<0.25)li*=Math.random()*0.5;
+ fl.intensity=li;
+ fv.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+ fd.lerp(fv,1-Math.exp(-dt*16)).normalize();
+ fl.position.set(cam.position.x,cam.position.y-0.1,cam.position.z);
+ fl.target.position.set(cam.position.x+fd.x*8,cam.position.y+fd.y*8,cam.position.z+fd.z*8);
+ glow.position.copy(cam.position);glow.intensity=li?0.5:0;
+ lamps.forEach(L=>{L.d=Math.hypot(L.x-P.x,L.z-P.z);L.lv=lampLevel(L,t,Math.hypot(L.x-mo.x,L.z-mo.z));L.b.material.color.setRGB(L.lv+.08,.85*L.lv+.06,.6*L.lv+.04)});
+ const near=lamps.slice().sort((a,b)=>a.d-b.d);
+ pool.forEach((l,i)=>{const L=near[i];l.position.set(L.x,WH-0.6,L.z);l.intensity=1.6*L.lv});
+ $('bat').firstElementChild.style.width=bat+'%';
+
+ items.forEach(it=>{if(it.got)return;it.m.rotation.y+=dt*2;it.m.position.y=1.0+Math.sin(t*2+it.m.position.x)*0.08;
+  if(Math.hypot(it.m.position.x-P.x,it.m.position.z-P.z)<1.1){it.got=true;sc.remove(it.m);tone(660,990,.3,.2,'triangle');
+   if(it.type==='key'){keys++;$('k').textContent='🗝️ '+keys+'/3';
+    if(keys===3){door.material.color.set(0x22ff66);say('Đủ 3 chìa. Chạy tới cánh cửa xanh ở góc xa nhất!',4000)}else say('Có tiếng gì đó đang chuyển động. Nó nhanh hơn rồi.',3200)}
+   else{bat=Math.min(100,bat+45);say('Pin mới. Đèn sáng lại.',2000)}}});
+
+ if(mo.wait>0){mo.wait-=dt}else{
+  mo.t-=dt;if(mo.t<=0){mo.t=.3;const mc=cellOf(mo.x,mo.z),pc=cellOf(P.x,P.z);
+   if(mc[0]===pc[0]&&mc[1]===pc[1])mo.goal={x:P.x,z:P.z};else{const n=nextCell(mc,pc);mo.goal={x:ctr(n[0]),z:ctr(n[1])}}}
+  if(mo.goal){const gx=mo.goal.x-mo.x,gz=mo.goal.z-mo.z,gl=Math.hypot(gx,gz)||1,v=Math.min(gl,(1.7+0.55*keys)*dt);
+   mo.x+=gx/gl*v;mo.z+=gz/gl*v;mon.rotation.y=Math.atan2(gx,gz)}}
+ mon.position.set(mo.x,0,mo.z);
+
+ if(dist<14){beat-=dt;if(beat<=0){beat=0.35+dist*0.06;tone(70,35,.18,.6);setTimeout(()=>tone(60,30,.18,.4),160)}}
+ if(dist<1.0)finish(false);
+ if(Math.hypot(ctr(13)-P.x,ctr(13)-P.z)<2.3){
+  if(keys>=3)finish(true);else if(t>doorMsg){doorMsg=t+3;say('Cửa bị khóa. Cần đủ 3 chìa khóa.',2200)}}
+}
+
+function finish(win){
+ if(!playing)return;playing=false;if(document.exitPointerLock)document.exitPointerLock();
+ $('hud').hidden=$('fl').hidden=true;
+ if(!win){$('red').style.opacity=.9;tone(900,120,.8,.5,'sawtooth');tone(1300,200,.8,.3,'square')}
+ setTimeout(()=>{$('red').style.opacity=0;$('et').textContent=win?'BẠN ĐÃ THOÁT':'BẠN ĐÃ BỊ BẮT';
+  $('ep').textContent=win?'Cánh cửa đóng sập lại sau lưng bạn. Trong nhà vẫn còn tiếng bước chân.':'Căn nhà lại im lặng, chờ người tiếp theo.';$('end').hidden=false},win?200:900)}
+
+addEventListener('keydown',e=>{K[e.code]=true;if(e.code==='KeyF')fon=!fon});
+addEventListener('keyup',e=>K[e.code]=false);
+addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw-=e.movementX*0.0025;pitch=clamp(pitch-e.movementY*0.0025,-1.2,1.2)}});
+R.domElement.addEventListener('click',()=>{if(playing&&!('ontouchstart' in window))R.domElement.requestPointerLock()});
+$('fl').onclick=()=>fon=!fon;
+const ring=$('ring');
+addEventListener('touchstart',e=>{if(!playing)return;for(const t of e.changedTouches){if(t.target.closest('button'))continue;
+ const left=t.clientX<innerWidth/2;T[t.identifier]={left,sx:t.clientX,sy:t.clientY,lx:t.clientX,ly:t.clientY};
+ if(left){ring.style.cssText='display:block;left:'+t.clientX+'px;top:'+t.clientY+'px'}}},{passive:false});
+addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){const s=T[t.identifier];if(!s)continue;
+ if(s.left){joy.x=clamp((t.clientX-s.sx)/45);joy.y=clamp((t.clientY-s.sy)/45)}
+ else{yaw-=(t.clientX-s.lx)*0.006;pitch=clamp(pitch-(t.clientY-s.ly)*0.006,-1.2,1.2);s.lx=t.clientX;s.ly=t.clientY}}},{passive:false});
+const tend=e=>{for(const t of e.changedTouches){const s=T[t.identifier];if(s&&s.left){joy.x=joy.y=0;ring.style.display='none'}delete T[t.identifier]}};
+addEventListener('touchend',tend);addEventListener('touchcancel',tend);
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+
+$('go').onclick=()=>{audio();$('start').hidden=true;$('hud').hidden=$('fl').hidden=false;playing=true;
+ if(!('ontouchstart' in window))R.domElement.requestPointerLock();say('Tìm 3 chìa khóa vàng.',3500)};
+$('again').onclick=()=>location.reload();
+
+let last=performance.now();
+(function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;if(playing)update(dt,now/1000);R.render(sc,cam)})(last);
+</script>
+</body></html>
