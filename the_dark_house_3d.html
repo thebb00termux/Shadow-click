@@ -34,6 +34,10 @@ button:focus-visible{outline:2px solid #e0b0b0;outline-offset:3px}
 .ov{overflow-y:auto;justify-content:flex-start;touch-action:pan-y}.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
 #ctl{display:grid;grid-template-columns:repeat(2,58px)}
 .cg{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:460px;margin-top:8px}.cl,.wb{margin:0;padding:8px 12px;font-size:15px}.sel{background:#4a1a1a;border-color:#c04040}#coins{margin-top:8px;font-size:18px}
+.cg button{margin:0;padding:8px 14px;font-size:15px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:min(440px,92vw);box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:6px;margin-top:8px;text-align:left}
+.row small{display:block;opacity:.75;font-size:13px;margin-top:2px}.row button{margin:0;padding:8px 12px;font-size:15px;white-space:nowrap}
+#ctl button,#exg{touch-action:manipulation}
 </style><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script></head><body>
 <div id="hud" hidden><div id="k">🗝️ 0/3</div><div id="bat"><i></i></div><div id="hp2"></div></div><div id="cx"></div><div id="wh"></div><button class="ex" id="exg" type="button" hidden>✕ Thoát</button>
 <div id="msg"></div><div id="ring"></div><div id="red"></div>
@@ -41,14 +45,13 @@ button:focus-visible{outline:2px solid #e0b0b0;outline-offset:3px}
 <div class="ov" id="start">
 <h1>THE DARK HOUSE 3D</h1>
 <p>Căn nhà bị khóa từ bên trong. Tìm đủ chìa khóa vàng rồi chạy tới cánh cửa ở góc xa nhất: Dễ cần 3 chìa, Thường 5, Khó 8. Dao và súng nằm rải rác trong nhà, phải tự đi tìm.</p>
-<div id="coins"></div>
-<div class="cg"><button class="cl" data-c="none" type="button">Thường · 0</button><button class="cl" data-c="hunter" type="button">🏹 Thợ săn · 150</button><button class="cl" data-c="armor" type="button">🛡️ Áo giáp · 200</button><button class="cl" data-c="ninja" type="button">🥷 Ninja · 150</button><button class="cl" data-c="doctor" type="button">⚕️ Bác sĩ · 250</button></div>
-<div class="cg"><button class="wb" data-w="knife" type="button">🔪 Dao · 50</button><button class="wb" data-w="gun" type="button">🔫 Súng · 100</button></div>
-<p id="shopmsg" style="font-size:14px;min-height:1.2em"></p>
-<p style="font-size:14px">Thợ săn: súng + 30 đạn. Áo giáp: bị đánh chỉ mất 0.5 máu. Ninja: có dao, chạy nhanh. Bác sĩ: 4 máu, 2 bình 🧪. Đồ mua chỉ dùng trong 1 trận.</p>
+<div id="coins"></div><p id="loadout" style="font-size:15px"></p><button id="shopbtn" type="button">🛒 Cửa hàng</button><button id="fxbtn" type="button" style="font-size:15px;padding:8px 14px;margin-top:8px">✨ Shader: Bật</button>
 <p style="font-size:14px">Máy tính: WASD, Shift chạy, F đèn, click hoặc Space đánh, R nạp đạn, 1/2 đổi vũ khí, Q kỹ năng, E uống bình. Điện thoại: dùng các nút bên phải.</p>
 <button class="m" data-m="easy" type="button">Dễ</button><button class="m" data-m="normal" type="button">Thường</button><button class="m" data-m="hard" type="button">Khó</button><button id="cobtn" type="button">👥 Co-op (chơi cùng bạn bè)</button><button class="ex" type="button">Thoát về Shadow Tap</button>
 </div>
+<div class="ov" id="shopv" hidden><h1 style="font-size:clamp(30px,8vw,46px)">CỬA HÀNG</h1><div id="coins2" style="font-size:18px"></div>
+<div class="cg"><button id="tabC" type="button">Nhân vật</button><button id="tabW" type="button">Vũ khí</button></div>
+<div id="slist"></div><p id="shopmsg" style="font-size:14px;min-height:1.2em"></p><p style="font-size:13px;opacity:.75">Đồ mua chỉ dùng cho 1 trận.</p><button id="sback" type="button">Xong</button></div>
 <div class="ov" id="coop" hidden><h1 style="font-size:clamp(30px,8vw,48px)">CO-OP</h1>
 <p>Tạo phòng để lấy mã rồi gửi cho bạn bè, hoặc nhập mã để vào phòng. Cả đội dùng chung chìa khóa và số mạng.</p>
 <button class="c" data-m="easy" type="button">Tạo phòng · Dễ</button><button class="c" data-m="normal" type="button">Tạo phòng · Thường</button><button class="c" data-m="hard" type="button">Tạo phòng · Khó</button>
@@ -108,14 +111,55 @@ function addItem(type,x,z){
  const geo=type==='key'?new THREE.TorusGeometry(0.2,0.06,8,16):type==='gun'?new THREE.BoxGeometry(0.45,0.18,0.12):type==='knife'?new THREE.BoxGeometry(0.1,0.5,0.06):new THREE.BoxGeometry(0.22,0.38,0.22);
  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,fog:false}));m.position.set(x,1.0,z);sc.add(m);items.push({type,m,got:false})}
 
-const mon=new THREE.Group();
-const dk=new THREE.MeshStandardMaterial({color:0x080606,roughness:1});
+const mM=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{uTime:{value:0},uLight:{value:0},uFog:{value:0.13},uRim:{value:new THREE.Color(0xaa1111)}},
+vertexShader:`uniform float uTime;varying vec3 vN;varying vec3 vV;varying vec3 vP;varying float vD;
+void main(){vec3 p=position;p.x+=sin(p.y*3.0+uTime*2.0)*0.03;p.z+=cos(p.y*2.5+uTime*1.7)*0.03;
+vec4 mv=modelViewMatrix*vec4(p,1.0);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);vD=-mv.z;vP=p;gl_Position=projectionMatrix*mv;}`,
+fragmentShader:`uniform float uTime;uniform float uLight;uniform float uFog;uniform vec3 uRim;varying vec3 vN;varying vec3 vV;varying vec3 vP;varying float vD;
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float ns(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hs(i),hs(i+vec2(1.0,0.0)),f.x),mix(hs(i+vec2(0.0,1.0)),hs(i+vec2(1.0,1.0)),f.x),f.y);}
+void main(){float fr=pow(1.0-max(dot(normalize(vN),normalize(vV)),0.0),2.5);
+float sm=ns(vP.xy*6.0+vec2(0.0,uTime*0.8))*0.6+ns(vP.zy*9.0-uTime*0.5)*0.4;
+vec3 col=vec3(0.02,0.015,0.02)+vec3(0.10,0.08,0.10)*sm*(0.25+uLight*1.5);
+col+=uRim*fr*(0.6+0.4*sin(uTime*3.0));
+float f=1.0-exp(-pow(uFog*vD,2.0));col=mix(col,vec3(0.0),f*0.9);gl_FragColor=vec4(col,1.0);}`});
+const mon=new THREE.Group(),MU={ph:0};let mLx=0,mLz=0;
+const part=(g,x,y,z,par)=>{const m=new THREE.Mesh(g,mM);m.position.set(x,y,z);(par||mon).add(m);return m};
+const gc=document.createElement('canvas');gc.width=gc.height=64;{const g=gc.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64)}
+const glowTex=new THREE.CanvasTexture(gc);
+part(new THREE.CylinderGeometry(0.22,0.36,1.5,14,10),0,1.55,0);part(new THREE.CylinderGeometry(0.4,0.85,1.3,16,6,true),0,0.8,0.02);part(new THREE.CylinderGeometry(0.07,0.1,0.45,8),0,2.4,0.05);
+const head=new THREE.Group();head.position.set(0,2.75,0.08);mon.add(head);
+part(new THREE.SphereGeometry(0.26,18,14),0,0,0,head).scale.set(0.85,1.35,0.95);
+{const j=part(new THREE.ConeGeometry(0.16,0.4,8),0,-0.34,0.04,head);j.rotation.x=Math.PI}
 const eyeM=new THREE.MeshBasicMaterial({color:0xff1111,fog:false});
-const body=new THREE.Mesh(new THREE.BoxGeometry(0.7,1.6,0.4),dk);body.position.y=1.0;mon.add(body);
-const head=new THREE.Mesh(new THREE.SphereGeometry(0.3,12,12),dk);head.position.y=2.1;mon.add(head);
-[-0.7,0.7].forEach(x=>{const a=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.5,0.12),dk);a.position.set(x*0.55,1.0,0.1);mon.add(a)});
-[-0.11,0.11].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(0.045,8,8),eyeM);e.position.set(x,2.14,0.26);mon.add(e)});
+[-1,1].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(0.04,8,8),eyeM);e.position.set(x*0.09,0.08,0.22);e.scale.set(1.4,0.8,1);head.add(e);
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xff2200,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,fog:false}));sp.scale.set(0.5,0.5,1);sp.position.copy(e.position);head.add(sp)});
+function arm(sx){const g=new THREE.Group();g.position.set(sx*0.4,2.15,0);mon.add(g);part(new THREE.CylinderGeometry(0.05,0.07,1.0,8),0,-0.5,0,g);
+ const f=new THREE.Group();f.position.set(0,-1.0,0);g.add(f);part(new THREE.CylinderGeometry(0.035,0.05,1.0,8),0,-0.5,0,f);
+ for(let i=-1;i<=1;i++){const c=part(new THREE.ConeGeometry(0.025,0.4,5),i*0.04,-1.2,0.02,f);c.rotation.x=Math.PI}
+ g.rotation.z=sx*0.12;return{g,f}}
+function leg(sx){const g=new THREE.Group();g.position.set(sx*0.16,1.0,0);mon.add(g);part(new THREE.CylinderGeometry(0.06,0.04,1.0,8),0,-0.5,0,g);return g}
+Object.assign(MU,{head,a1:arm(-1),a2:arm(1),l1:leg(-1),l2:leg(1)});
 sc.add(mon);
+
+/* Shader hậu kỳ: vignette, nhiễu hạt, lệch màu khi quái gần, đỏ khi bị đánh */
+let SHADER=true,fxDmg=0;try{SHADER=localStorage.getItem('darkhouse_fx')!=='0'}catch(e){}
+const rpr=R.getPixelRatio(),RT=new THREE.WebGLRenderTarget(Math.floor(innerWidth*rpr),Math.floor(innerHeight*rpr),{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+const pc=new THREE.OrthographicCamera(-1,1,1,-1,0,1),ps=new THREE.Scene();
+const pm=new THREE.ShaderMaterial({uniforms:{tD:{value:RT.texture},uT:{value:0},uDmg:{value:0},uNear:{value:0}},
+vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`,
+fragmentShader:`uniform sampler2D tD;uniform float uT;uniform float uDmg;uniform float uNear;varying vec2 vUv;
+float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){vec2 c=vUv-0.5;float d=dot(c,c);float ab=0.0015+uNear*0.006+uDmg*0.01;vec2 o=c*ab*(1.0+d*4.0);
+vec3 col=vec3(texture2D(tD,vUv+o).r,texture2D(tD,vUv).g,texture2D(tD,vUv-o).b);
+col*=mix(0.45,1.0,1.0-smoothstep(0.08,0.5,d));
+col+=(hs(vUv*vec2(1920.0,1080.0)+fract(uT)*100.0)-0.5)*0.06;
+float l=dot(col,vec3(0.299,0.587,0.114));col=mix(col,vec3(l),uNear*0.35);col+=vec3(0.35,0.0,0.0)*uDmg;
+gl_FragColor=vec4(col,1.0);}`});
+ps.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),pm));
+function resizeFx(){const r=R.getPixelRatio();RT.setSize(Math.floor(innerWidth*r),Math.floor(innerHeight*r))}
+function draw(now){if(SHADER){pm.uniforms.uT.value=now*0.001;R.setRenderTarget(RT);R.render(sc,cam);R.setRenderTarget(null);R.render(ps,pc)}else R.render(sc,cam)}
+{const fb=$('fxbtn'),upd=()=>fb.textContent='✨ Shader: '+(SHADER?'Bật':'Tắt');upd();fb.onclick=()=>{SHADER=!SHADER;try{localStorage.setItem('darkhouse_fx',SHADER?'1':'0')}catch(e){}upd()}}
 
 const FUR=[],wood=new THREE.MeshStandardMaterial({color:0x4a3322,roughness:1}),dwood=new THREE.MeshStandardMaterial({color:0x2e2018,roughness:1});
 function bx(g,m,w,h,d,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o)}
@@ -178,18 +222,32 @@ function nextCell(a,b){
 
 const CFG={easy:{n:'Dễ',hp:400,keys:3,med:[3,5],ammo:[2,3],r:'Mảnh Chìa Gỉ',coin:100},normal:{n:'Thường',hp:600,keys:5,med:[2,4],ammo:[3,4],r:'Mắt Quỷ Đỏ',coin:250},hard:{n:'Khó',hp:1000,keys:8,med:[1,3],ammo:[4,5],r:'Vương Miện Bóng Tối',coin:500}},MODES=CFG;
 const RC=[[10,10],[30,10],[50,10],[10,34],[30,34],[50,34],[10,50],[30,50]],HOME='https://thebb00termux.github.io/Shadow-click/index.html';
-const CL={none:0,hunter:150,armor:200,ninja:150,doctor:250},WB={knife:50,gun:100};
+const CL={none:0,hunter:150,armor:200,ninja:150,doctor:250},WB={knife:50,gun:100,ammo:30};
 /* Âm thanh: đổi vai trò từng file ở đây */
 const SND={water:new Audio('water.mp3'),devil:new Audio('devil.mp3'),char:new Audio('char.mp3')};
 SND.water.loop=true;SND.water.volume=.35;SND.devil.loop=true;SND.devil.volume=.7;SND.char.volume=.9;
 function snd(n){try{const a=SND[n];a.currentTime=0;const q=a.play();if(q&&q.catch)q.catch(()=>{})}catch(e){}}
 function loadCoins(){try{const v=localStorage.getItem('darkhouse_coins_v1');if(v==null){localStorage.setItem('darkhouse_coins_v1','300');return 300}return +v||0}catch(e){return 300}}
 function saveCoins(){try{localStorage.setItem('darkhouse_coins_v1',String(coins))}catch(e){}}
-const cost=()=>CL[cls]+(buyW.knife?WB.knife:0)+(buyW.gun?WB.gun:0);
-function shopUI(){$('coins').textContent='💰 '+coins+'  ·  Đang chọn: '+cost();
- document.querySelectorAll('.cl').forEach(b=>b.classList.toggle('sel',b.dataset.c===cls));document.querySelectorAll('.wb').forEach(b=>b.classList.toggle('sel',!!buyW[b.dataset.w]))}
-document.querySelectorAll('.cl').forEach(b=>b.onclick=()=>{const o=cls;cls=b.dataset.c;$('shopmsg').textContent='';if(cost()>coins){cls=o;$('shopmsg').textContent='Không đủ tiền.'}shopUI()});
-document.querySelectorAll('.wb').forEach(b=>b.onclick=()=>{const w=b.dataset.w;buyW[w]=!buyW[w];$('shopmsg').textContent='';if(cost()>coins){buyW[w]=false;$('shopmsg').textContent='Không đủ tiền.'}shopUI()});
+const CD={none:['Người thường','Không có gì đặc biệt, miễn phí.'],hunter:['🏹 Thợ săn','Có sẵn súng và 30 đạn dự trữ.'],armor:['🛡️ Áo giáp','Bị đánh chỉ mất 0,5 máu thay vì 1.'],ninja:['🥷 Ninja','Có sẵn dao, chạy nhanh hơn.'],doctor:['⚕️ Bác sĩ','4 máu, 2 bình 🧪 mỗi bình hồi 1 máu.']};
+const WD={knife:['🔪 Dao','Chém 0,5 giây, sát thương 40.'],gun:['🔫 Súng','6 viên, bắn 1 giây một phát, nạp 5 giây, sát thương 25.'],ammo:['📦 Gói đạn','Thêm 12 đạn dự trữ.']};
+let tab='c';
+const cost=()=>CL[cls]+Object.keys(buyW).reduce((a,k)=>a+(buyW[k]?WB[k]:0),0);
+function shopUI(){$('coins').textContent='💰 '+coins;const ws=Object.keys(buyW).filter(k=>buyW[k]).map(k=>WD[k][0]);
+ $('loadout').textContent='Nhân vật: '+CD[cls][0]+(ws.length?'  ·  Vũ khí: '+ws.join(', '):'')+'  ·  Tốn '+cost()}
+function shopRender(){$('coins2').textContent='💰 '+coins+'  ·  Đang chọn: '+cost();$('tabC').classList.toggle('sel',tab==='c');$('tabW').classList.toggle('sel',tab==='w');
+ const L=$('slist');L.textContent='';
+ (tab==='c'?Object.keys(CD):Object.keys(WD)).forEach(k=>{const d=tab==='c'?CD[k]:WD[k],pr=tab==='c'?CL[k]:WB[k],on=tab==='c'?cls===k:!!buyW[k];
+  const row=document.createElement('div'),tx=document.createElement('div'),nm=document.createElement('b'),sm=document.createElement('small'),bt=document.createElement('button');
+  row.className='row';nm.textContent=d[0];sm.textContent=d[1];tx.appendChild(nm);tx.appendChild(sm);bt.type='button';bt.textContent=on?'Đã chọn ✓':(pr?'💰'+pr:'Miễn phí');if(on)bt.className='sel';
+  bt.onclick=()=>pick(k);row.appendChild(tx);row.appendChild(bt);L.appendChild(row)})}
+function pick(k){const m=$('shopmsg');m.textContent='';
+ if(tab==='c'){const o=cls;cls=k;if(cost()>coins){cls=o;m.textContent='Không đủ tiền.'}}
+ else{buyW[k]=!buyW[k];if(cost()>coins){buyW[k]=false;m.textContent='Không đủ tiền.'}}
+ shopRender();shopUI()}
+$('shopbtn').onclick=()=>{tab='c';$('start').hidden=true;$('shopv').hidden=false;shopRender()};
+$('tabC').onclick=()=>{tab='c';shopRender()};$('tabW').onclick=()=>{tab='w';shopRender()};
+$('sback').onclick=()=>{$('shopv').hidden=true;$('start').hidden=false;shopUI()};
 coins=loadCoins();shopUI();
 function setMode(m){mode=m;NK=CFG[m].keys;mmax=mhp=CFG[m].hp;mSk=mInv=0}
 function applyClass(){
@@ -200,7 +258,7 @@ function applyClass(){
  if(cls==='ninja'){hasKnife=true;runMul=1.25}
  if(cls==='doctor'){maxLives=4;potions=2}
  if(!NET)lives=maxLives;
- wep=hasKnife?0:(hasGun?1:0);buyW={}}
+ if(buyW.ammo)reserve+=12;wep=hasKnife?0:(hasGun?1:0);buyW={}}
 function rng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}let a=h>>>0;
  return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=(t+Math.imul(t^t>>>7,61|t))^t;return((t^t>>>14)>>>0)/4294967296}}
 function spawnItems(seed){
@@ -239,11 +297,11 @@ function attack(){if(!playing||atk>0)return;
   if(alive&&dot>0&&d<28&&Math.abs(dx*fz-dz*fx)<0.7&&los(P.x,P.z,mo.x,mo.z))hit(25)}}
 function skill(){if(!playing||skillCd>0)return;skillCd=20;tone(1400,300,.5,.4,'triangle');$('wh').style.opacity=.85;setTimeout(()=>$('wh').style.opacity=0,350);
  if(mdead<=0&&Math.hypot(mo.x-P.x,mo.z-P.z)<12){if(NET&&!isHost)evSend({t:'stun'});else stun=3;say('Chớp sáng! Quái vật choáng 3 giây.',2200)}else say('Chớp sáng!',1200)}
-function caught(){if(NET){netCaught();return}const dm=armor?0.5:1;lives=Math.max(0,lives-dm);snd('char');tone(900,120,.8,.5,'sawtooth');$('red').style.opacity=.8;setTimeout(()=>$('red').style.opacity=0,350);
+function caught(){if(NET){netCaught();return}const dm=armor?0.5:1;lives=Math.max(0,lives-dm);snd('char');fxDmg=1;tone(900,120,.8,.5,'sawtooth');$('red').style.opacity=.8;setTimeout(()=>$('red').style.opacity=0,350);
  if(lives<=0){finish(false);return}
  inv=3;spawnMon(true);say('Bạn mất '+dm+' máu! Còn '+lives+'/'+maxLives,2600)}
 function gotKey(){keys++;if(keys===NK){door.material.color.set(0x22ff66);say('Đủ '+NK+' chìa. Chạy tới cánh cửa xanh ở góc xa nhất!',4000)}else say('Chìa '+keys+'/'+NK+'. Có tiếng gì đó đang chuyển động.',2600)}
-function netCaught(){const dm=armor?0.5:1;snd('char');tone(900,120,.8,.5,'sawtooth');$('red').style.opacity=.8;setTimeout(()=>$('red').style.opacity=0,350);inv=3;
+function netCaught(){const dm=armor?0.5:1;snd('char');fxDmg=1;tone(900,120,.8,.5,'sawtooth');$('red').style.opacity=.8;setTimeout(()=>$('red').style.opacity=0,350);inv=3;
  DB.ref(RP+'/lives').transaction(v=>(v==null?3:v)-dm);
  if(isHost)spawnMon(true,P.x,P.z);else evSend({t:'push',x:P.x,z:P.z});say('Bạn bị bắt! Cả đội mất '+dm+' máu.',2600)}
 
@@ -302,6 +360,12 @@ function update(dt,t){
      mo.x+=gx/gl*v;mo.z+=gz/gl*v;mon.rotation.y=Math.atan2(gx,gz)}}}
   mon.visible=mdead<=0&&mInv<=0}
  mon.position.set(mo.x,0,mo.z);
+ {const sp=Math.hypot(mo.x-mLx,mo.z-mLz)/Math.max(dt,0.001);mLx=mo.x;mLz=mo.z;MU.ph+=dt*Math.min(sp,5)*2.2;const sw=Math.sin(MU.ph);
+  MU.l1.rotation.x=sw*0.7;MU.l2.rotation.x=-sw*0.7;MU.a1.g.rotation.x=-sw*0.35;MU.a2.g.rotation.x=sw*0.35;MU.a1.f.rotation.x=MU.a2.f.rotation.x=-0.3-Math.abs(sw)*0.2;
+  MU.head.rotation.z=Math.sin(t*2.3)*0.08+(Math.sin(t*0.7)>0.96?0.5:0);MU.head.rotation.x=0.2+Math.sin(t*1.7)*0.05;mon.position.y=Math.sin(MU.ph*2)*0.03;
+  const ddx=mo.x-P.x,ddz=mo.z-P.z,dd=Math.hypot(ddx,ddz)||1;mM.uniforms.uTime.value=t;
+  mM.uniforms.uLight.value=(fon&&bat>0&&(ddx*fv.x+ddz*fv.z)/(dd*(Math.hypot(fv.x,fv.z)||1))>0.85&&dd<24)?1-dd/24:0;
+  fxDmg=Math.max(0,fxDmg-dt*1.2);pm.uniforms.uDmg.value=fxDmg;pm.uniforms.uNear.value=mdead<=0?clamp(1-dd/10,0,1):0}
  if(dist<10&&mdead<=0){if(SND.devil.paused)snd('devil')}else if(!SND.devil.paused)SND.devil.pause();
 
  if(dist<14&&mdead<=0){beat-=dt;if(beat<=0){beat=0.35+dist*0.06;tone(70,35,.18,.6);setTimeout(()=>tone(60,30,.18,.4),160)}}
@@ -325,19 +389,19 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'){if(e.code==='Enter
 addEventListener('keyup',e=>K[e.code]=false);
 addEventListener('mousemove',e=>{if(document.pointerLockElement){yaw-=e.movementX*0.0025;pitch=clamp(pitch-e.movementY*0.0025,-1.2,1.2)}});
 R.domElement.addEventListener('click',()=>{if(playing&&!('ontouchstart' in window)){if(document.pointerLockElement)attack();else R.domElement.requestPointerLock()}});
-$('atk').onclick=attack;$('sk').onclick=skill;$('wsw').onclick=swWep;$('rl').onclick=reload;$('pt').onclick=drink;$('rn').onclick=()=>{runOn=!runOn;hudUpdate()};
+function tap(id,fn){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();fn()});b.onclick=e=>e.preventDefault()}
+tap('atk',attack);tap('sk',skill);tap('wsw',swWep);tap('rl',reload);tap('pt',drink);tap('rn',()=>{runOn=!runOn;hudUpdate()});tap('fl',()=>{fon=!fon});
 document.querySelectorAll('.ex').forEach(b=>b.onclick=()=>location.href=HOME);
-$('fl').onclick=()=>fon=!fon;
 const ring=$('ring');
 addEventListener('touchstart',e=>{if(!playing)return;for(const t of e.changedTouches){if(t.target.closest('button,input'))continue;
  const left=t.clientX<innerWidth/2;T[t.identifier]={left,sx:t.clientX,sy:t.clientY,lx:t.clientX,ly:t.clientY};
  if(left){ring.style.cssText='display:block;left:'+t.clientX+'px;top:'+t.clientY+'px'}}},{passive:false});
-addEventListener('touchmove',e=>{if(playing)e.preventDefault();for(const t of e.changedTouches){const s=T[t.identifier];if(!s)continue;
+addEventListener('touchmove',e=>{if(playing&&!e.target.closest('button,input'))e.preventDefault();for(const t of e.changedTouches){const s=T[t.identifier];if(!s)continue;
  if(s.left){joy.x=clamp((t.clientX-s.sx)/45);joy.y=clamp((t.clientY-s.sy)/45)}
  else{yaw-=(t.clientX-s.lx)*0.006;pitch=clamp(pitch-(t.clientY-s.ly)*0.006,-1.2,1.2);s.lx=t.clientX;s.ly=t.clientY}}},{passive:false});
 const tend=e=>{for(const t of e.changedTouches){const s=T[t.identifier];if(s&&s.left){joy.x=joy.y=0;ring.style.display='none'}delete T[t.identifier]}};
 addEventListener('touchend',tend);addEventListener('touchcancel',tend);
-addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);resizeFx();cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
 
 function begin(){audio();applyClass();SND.water.play().catch(()=>{});$('start').hidden=$('coop').hidden=true;$('hud').hidden=$('ctl').hidden=$('exg').hidden=false;$('chat').hidden=!NET;playing=true;
  if(!('ontouchstart' in window))R.domElement.requestPointerLock();say('Tìm '+NK+' chìa khóa vàng.',3500);hudUpdate()}
@@ -394,6 +458,6 @@ $('join').onclick=()=>coopStart(null);$('cs').onclick=sendChat;
 $('again').onclick=()=>location.reload();
 
 let last=performance.now();
-(function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;if(playing)update(dt,now/1000);R.render(sc,cam)})(last);
+(function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;if(playing)update(dt,now/1000);draw(now)})(last);
 </script>
 </body></html>
